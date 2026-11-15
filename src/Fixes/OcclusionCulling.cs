@@ -262,6 +262,8 @@ namespace GapCloser.Fixes
             if (_shader == null) return;
             SunShadows.Frame();
             if ((!HidingNow || !_sunPart) && SunHiddenCount > 0) SunShowAll();
+            // another mod merges the pieces and can not be told to read them clean: everything this changed goes back
+            if (OtherMerger.PiecesOff && (HiddenCount > 0 || SunHiddenCount > 0)) RestoreAll();
             if (_mode.Value == Mode.On && !Typing())
             {
                 if (_benchKey.Value.IsDown()) StartBenchmark();
@@ -429,6 +431,7 @@ namespace GapCloser.Fixes
                 BoundsData.Add(entry.Bounds.center);
                 BoundsData.Add(entry.Bounds.extents);
             }
+            OtherMerger.AddMeshes();
             // the merged meshes after the pieces; one destroyed without word (a new world) is put back and forgotten
             DeadBatches.Clear();
             foreach (var pair in BatchCache)
@@ -597,7 +600,7 @@ namespace GapCloser.Fixes
         internal static void SunResults(Unity.Collections.NativeArray<Vector4> data, int count, int listVersion)
         {
             if (listVersion != _listVersion || count != _count) return;
-            bool mayHide = HidingNow && _sunPart;
+            bool mayHide = HidingNow && _sunPart && !OtherMerger.PiecesOff;
             int hiddenResults = 0;
             for (int i = 0; i < count && i < data.Length; i++)
             {
@@ -708,10 +711,32 @@ namespace GapCloser.Fixes
             SunHiddenCount = 0;
         }
 
-        // a merged mesh of PieceBatching is tested like a piece from the next list on
-        internal static void AddBatch(Renderer renderer)
+        // another mod is about to read this piece's renderers for a merged mesh of its own: what both tests changed goes
+        // back first, and it takes 3 new results to hide it again. true when something went back
+        internal static bool Restore(Piece piece)
         {
-            if (_shader == null || renderer == null || BatchCache.ContainsKey(renderer)) return;
+            if (piece == null || !Cache.TryGetValue(piece, out var entry)) return false;
+            bool changed = entry.Hidden || entry.SunHidden;
+            if (entry.SunHidden) SunShow(entry);
+            if (entry.Hidden) Show(entry);
+            entry.Streak = 0;
+            entry.SunStreak = 0;
+            return changed;
+        }
+
+        // everything both tests changed goes back; how many pieces and merged meshes that were
+        internal static int RestoreAll()
+        {
+            int changed = Mathf.Max(HiddenCount, SunHiddenCount);
+            if (SunHiddenCount > 0) SunShowAll();
+            if (HiddenCount > 0) ShowAll();
+            return changed;
+        }
+
+        // a merged mesh (PieceBatching's or another mod's) is tested like a piece from the next list on. true when new
+        internal static bool AddBatch(Renderer renderer)
+        {
+            if (_shader == null || renderer == null || BatchCache.ContainsKey(renderer)) return false;
             BatchCache[renderer] = new Entry
             {
                 Bounds = renderer.bounds,
@@ -721,6 +746,7 @@ namespace GapCloser.Fixes
                 SunModes = new ShadowCastingMode[1],
                 SunChanged = new byte[1],
             };
+            return true;
         }
 
         // a merged mesh going away: what the tests changed goes back, both skip it until the next list
@@ -876,7 +902,7 @@ namespace GapCloser.Fixes
             // hidden results only count while the camera is still about where the test saw it, and not right after a jump
             bool fresh = cam != null && Vector3.Distance(cam.transform.position, _sentPos) <= StaleMeters
                 && Quaternion.Angle(cam.transform.rotation, _sentRot) <= StaleDegrees;
-            bool mayHide = _hiding && _cameraPart && fresh && Time.time >= _pauseUntil;
+            bool mayHide = _hiding && _cameraPart && fresh && Time.time >= _pauseUntil && !OtherMerger.PiecesOff;
             if (!fresh) _staleTests++;
             int inView = 0, hiddenResults = 0;
             for (int i = 0; i < count && i < data.Length; i++)

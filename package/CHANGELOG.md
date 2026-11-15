@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.7
+
+- Fixed walls and other building pieces not being drawn with ValheimCommunityPatch 0.46.0 and its new `Building Render Batching`.
+- Occlusion culling keeps working next to it and also hides its merged meshes. GapCloser's own merged distant buildings (`PieceBatching`) stand down while that setting is on.
+
 ## 1.3.6
 
 - New Wishbone forge warning. With the Wishbone equipped, it warns you when a Forge of Potential upgrade would destroy the item. `WishboneForgeWarning` in `2 - Options` turns it off.

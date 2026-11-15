@@ -13,7 +13,7 @@
 - **Fast portals.** A 0.25 s fade, and you arrive as soon as the destination is loaded (the game waits at least 8 s). 0.5 s between trips instead of 2.
 - **Occlusion culling.** Building pieces the walls fully hide are not drawn, their shadows stay. On by default on DirectX 11.
 - **Hidden lights.** Fires, torches and lamps of buildings whose light the walls fully hide go dark until they can be seen.
-- **Merged distant buildings.** Pieces farther than 48 m are drawn as a few merged meshes per area, far fewer draw calls.
+- **Merged distant buildings.** Pieces farther than 48 m are drawn as a few merged meshes per area, far fewer draw calls. Stands down while ValheimCommunityPatch's `Building Render Batching` merges the buildings.
 - **Smoother loading near big bases.** Objects near you are made within 4 ms a frame, nearest first, instead of up to 100 in one frame.
 - **Unchanged chests are not rebuilt** when their open flag changes or the ship under them moves.
 - **Building effects pause off screen.** Fires, ovens and portals no camera sees stop simulating and catch up when seen.
@@ -30,9 +30,11 @@
 - **AzuCraftyBoxes 1.8.19:** faster hammer menu near many chests (each material is counted once, not again for every piece), faster inventory and crafting (chest counts kept until a chest changes, chest names kept), the Forge of Potential no longer teaches every recipe, `gapcloser_fixrecipes` removes the recipes it taught, its fermenter error guarded.
 - **ValheimPlus 0.10.3.0 and 10.4.0:** chest counts for crafting from chests without garbage, its tame hover error guarded (and its breeding error on 0.10.3.0, 10.4.0 fixed it itself), and its spawn protection range also reaches the workbench, forge and artisan table, not only the stonecutter.
 - **ExtraSlots 1.2.21:** slot lookups without garbage, its Bows Before Hoes count skipped while that mod is not installed.
-- **ValheimCommunityPatch 0.36.1 to 0.40.0:** the smoother loading also works inside its spawn queue.
+- **ValheimCommunityPatch 0.36.1 to 0.46.0:** the smoother loading also works inside its spawn queue. With the `Building Render Batching` of 0.46.0, occlusion culling keeps working and also hides its merged meshes, and no building piece goes missing.
 
 ## Measured at my castle (about 6,000 pieces)
+
+Measured with GapCloser's own merged buildings, before ValheimCommunityPatch had its `Building Render Batching`.
 
 - All parts together (final test, no diagnostics): looking at the castle from outside 70 to 83 fps (+19 %, 2.3 ms a frame), inside 84 to 87 fps (+3 %, 0.3 ms). Smoke off adds about 5 % (0.7 ms).
 - Hammer menu with AzuCraftyBoxes: the slowest frame from 230 to 101 ms, the chest counting in it from 182 to about 5 ms.
@@ -67,6 +69,7 @@ The range still applies while the tint lingers. Targeting reuses the game's hove
 
 - Client side. Nothing to install on the server, other players do not need it.
 - AzuCraftyBoxes, ValheimPlus, ExtraSlots and ValheimCommunityPatch are optional. Made to run next to [ValheimCommunityPatch](https://thunderstore.io/c/valheim/p/MidnightMods/ValheimCommunityPatch/).
+- ValheimCommunityPatch 0.46.0 merges buildings itself (`Building Render Batching`, on by default). GapCloser's occlusion culling works next to it, and GapCloser's merged distant buildings stand down while that setting is on. Tested in game with 0.46.0 on Valheim 1.0.21. If a later version changes that code, occlusion culling leaves building pieces alone while the setting is on, and the log says so.
 - Occlusion culling, hidden lights and sun shadow culling need DirectX 11 for now.
 - Occlusion culling and hidden lights leave out pieces that are not buildings, such as PlantEverything plants, saplings and debris, so they never flicker.
 - After a game update a game fix stays on while the game code it relies on is unchanged. A fix whose code changed stays off until a new GapCloser checks it, or until you turn on `ForceOnUntestedVersions`, and the log names the changed method.

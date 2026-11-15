@@ -23,7 +23,7 @@ namespace GapCloser
     {
         public const string ModGuid = "onononoki.GapCloser";
         public const string ModName = "GapCloser";
-        public const string ModVersion = "1.3.6";
+        public const string ModVersion = "1.3.7";
 
         // the game versions the fixes of the game's own code were checked against, only for the log: each fix's checks of
         // the game code it relies on decide
@@ -56,6 +56,7 @@ namespace GapCloser
             ApplyFix(nameof(AzuCraftyBoxesChestNames), AzuCraftyBoxesChestNames.Apply);
             // the sun shadow setting is bound before occlusion, which hands it its shaders
             ApplyFix(nameof(SunShadows), SunShadows.Apply);
+            ApplyFix(nameof(OtherMerger), OtherMerger.Apply);
             ApplyFix(nameof(OcclusionCulling), OcclusionCulling.Apply);
             ApplyFix(nameof(RockSupport), RockSupport.Apply);
             ApplyFix(nameof(ObjectLoadBudget), ObjectLoadBudget.Apply);

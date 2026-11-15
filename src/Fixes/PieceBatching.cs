@@ -148,6 +148,12 @@ namespace GapCloser.Fixes
         internal static void Frame()
         {
             if (_enabled == null || !_enabled.Value || _allPieces == null) return;
+            // another mod merges the pieces now: every cell back to its own pieces, nothing merges
+            if (OtherMerger.On)
+            {
+                if (Cells.Count > 0) Reset();
+                return;
+            }
             var cam = Utils.GetMainCamera();
             if (cam == null || Player.m_localPlayer == null)
             {
