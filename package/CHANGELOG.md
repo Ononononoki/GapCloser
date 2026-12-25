@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.9
+
+- Fires, smoke and portal effects of buildings no longer catch up all at once. That made a long frame near a big base every few seconds and each time you turned to it.
+- New `ClearAssetsOnBlackScreen`: the game's hourly memory clean-up, a freeze of about half a second, now runs behind the black screen of a teleport or while you stand still.
+
 ## 1.3.8
 
 - Works with Valheim 1.0.32. The Wishbone forge warning follows the game's new upgrade roll, and its ping can be switched off (`WishboneForgeWarningSound`).

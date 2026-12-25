@@ -23,7 +23,7 @@ namespace GapCloser
     {
         public const string ModGuid = "onononoki.GapCloser";
         public const string ModName = "GapCloser";
-        public const string ModVersion = "1.3.8";
+        public const string ModVersion = "1.3.9";
 
         // the game versions the fixes of the game's own code were checked against, only for the log: each fix's checks of
         // the game code it relies on decide
@@ -66,6 +66,7 @@ namespace GapCloser
             ApplyFix(nameof(ChestReloadSkip), ChestReloadSkip.Apply);
             ApplyFix(nameof(SmokeOption), SmokeOption.Apply);
             ApplyFix(nameof(RepeatedRenders), RepeatedRenders.Apply);
+            ApplyFix(nameof(UnusedAssets), UnusedAssets.Apply);
             ApplyFix(nameof(AzuCraftyBoxesBuildCounts), AzuCraftyBoxesBuildCounts.Apply);
             ApplyFix(nameof(BenchmarkAll), BenchmarkAll.Apply);
         }
@@ -155,6 +156,8 @@ namespace GapCloser
             HiddenLights.Frame();
             RockSupport.Frame();
             ChestReloadSkip.Frame();
+            PieceParticleCulling.Frame();
+            UnusedAssets.Frame();
             ConflictScan.Frame();
             BenchmarkAll.Frame();
         }

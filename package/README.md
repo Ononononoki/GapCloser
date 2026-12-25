@@ -10,8 +10,9 @@ Fixes and speed-ups for Valheim and the mods I play with. Every fix can be switc
 - **Merged distant buildings.** Far buildings are drawn as a few merged meshes.
 - **Smoother loading** near big bases, nearest objects first.
 - **Unchanged chests are not rebuilt.**
-- **Building effects pause off screen.**
-- **Steadier frames in place.** The game redraws its reflections every 3 seconds and a look from above for rain and snow every second, each time one long frame near a big base. While you stay in one place both rest.
+- **Building effects pause off screen.** Fires, smoke and portals go on where they stopped when you see them again.
+- **Clean-up behind a black screen.** The game's hourly memory clean-up freezes it for about half a second. It now runs while you teleport or stand still.
+- **Steadier frames in place.** The game redraws its reflections every 3 seconds and a look from above for rain and snow every second. While you stay in one place both rest.
 - **Rock support view.** The ore rock you look at is tinted by what breaking each part does. Blue drops other parts, green drops itself, red and yellow are held. Shift+O hides it.
 - **Wishbone forge warning.** With the Wishbone equipped, the Forge of Potential warns you before an upgrade that would destroy the item.
 - **Dundr impact.** Logs and creatures thrown by Dundr hit whatever they crash into like a flying log.
