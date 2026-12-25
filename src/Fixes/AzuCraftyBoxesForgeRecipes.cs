@@ -22,7 +22,7 @@ namespace GapCloser.Fixes
             var enabled = config.Bind(Sections.Fixes, Name, true,
                 "AzuCraftyBoxes 1.8.19: the Forge of Potential no longer teaches every recipe.");
             if (!enabled.Value || !Plugin.TargetMatches(Name, TargetGuid, CheckedVersions)) return;
-            var type = AccessTools.TypeByName(TargetType);
+            var type = Plugin.FindType(TargetType);
             var target = type == null ? null : AccessTools.Method(type, "Postfix");
             if (target == null)
             {

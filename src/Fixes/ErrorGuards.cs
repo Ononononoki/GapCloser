@@ -29,7 +29,7 @@ namespace GapCloser.Fixes
         {
             var enabled = config.Bind(Sections.Fixes, name, true, description);
             if (!enabled.Value || !Plugin.TargetMatches(name, guid, versions)) return;
-            var found = AccessTools.TypeByName(type);
+            var found = Plugin.FindType(type);
             var target = found == null ? null : AccessTools.Method(found, "Postfix");
             if (target == null)
             {

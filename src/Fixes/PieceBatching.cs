@@ -83,10 +83,12 @@ namespace GapCloser.Fixes
         private static readonly Dictionary<Piece, Cell> PieceCell = new Dictionary<Piece, Cell>(new SameObject());
         private static readonly HashSet<Piece> Skipped = new HashSet<Piece>(new SameObject());
         private static readonly List<Cell> Gone = new List<Cell>();
-        private static readonly Stopwatch Watch = new Stopwatch();
+        private static readonly Stopwatch Clock = new Stopwatch();
         private static readonly Predicate<Piece> IsGone = p => p == null;
         private static GameObject _root;
         private static float _nextScan, _nextStat;
+        // the game's piece list at the last scan, and where a scan over the budget goes on (-1: none is open)
+        private static int _seenPieces = -1, _scanAt = -1;
         private static int _merges, _unmerges, _mergedPieces, _switches;
         private static double _mergeMs;
         private static bool _loggedMerge, _loggedUnmerge;
@@ -112,11 +114,30 @@ namespace GapCloser.Fixes
                 return;
             }
             _allPieces = AccessTools.StaticFieldRefAccess<List<Piece>>(field);
-            harmony.Patch(health, prefix: new HarmonyMethod(AccessTools.Method(typeof(PieceBatching), nameof(HealthBefore))),
-                postfix: new HarmonyMethod(AccessTools.Method(typeof(PieceBatching), nameof(HealthVisual))));
+            _harmony = harmony;
+            _health = health;
             Benchmark.Start();
             harmony.Patch(destroy, prefix: new HarmonyMethod(AccessTools.Method(typeof(PieceBatching), nameof(PieceGone))));
             Plugin.Log.LogInfo($"{Name}: on, cells of {CellSize} m merge beyond {MergeMeters} m and come apart within {UnmergeMeters} m");
+        }
+
+        // the looks are watched only while cells may be merged here, the game calls the method about 90 times a frame
+        private static Harmony _harmony;
+        private static System.Reflection.MethodInfo _health;
+        private static bool _watching;
+
+        private static void Watch(bool on)
+        {
+            if (_watching == on) return;
+            _watching = on;
+            var before = AccessTools.Method(typeof(PieceBatching), nameof(HealthBefore));
+            var after = AccessTools.Method(typeof(PieceBatching), nameof(HealthVisual));
+            if (on) _harmony.Patch(_health, prefix: new HarmonyMethod(before), postfix: new HarmonyMethod(after));
+            else
+            {
+                _harmony.Unpatch(_health, before);
+                _harmony.Unpatch(_health, after);
+            }
         }
 
         // the game sets the new, worn and broken looks on every wear update (about 50 pieces a frame), mostly to what they
@@ -147,11 +168,12 @@ namespace GapCloser.Fixes
         // once a frame from the plugin
         internal static void Frame()
         {
-            if (_enabled == null || !_enabled.Value || _allPieces == null) return;
-            // another mod merges the pieces now: every cell back to its own pieces, nothing merges
-            if (OtherMerger.On)
+            if (_enabled == null || _allPieces == null) return;
+            // switched off, or another mod merges the pieces now: every cell back to its own pieces, nothing merges
+            if (!_enabled.Value || OtherMerger.On)
             {
                 if (Cells.Count > 0) Reset();
+                Watch(false);
                 return;
             }
             var cam = Utils.GetMainCamera();
@@ -160,6 +182,7 @@ namespace GapCloser.Fixes
                 if (Cells.Count > 0) Reset();
                 return;
             }
+            Watch(true);
             if (_root == null)
             {
                 if (Cells.Count > 0) Reset();
@@ -218,15 +241,24 @@ namespace GapCloser.Fixes
         {
             var all = _allPieces();
             if (all == null) return;
-            Watch.Restart();
-            int reads = 0;
-            foreach (var piece in all)
+            if (_scanAt < 0)
             {
-                if (piece == null || PieceCell.ContainsKey(piece) || Skipped.Contains(piece)) continue;
-                if (reads >= MinReads && Watch.Elapsed.TotalMilliseconds >= ReadBudgetMs)
+                // no piece came or went since the last scan
+                int pieces = Plugin.ListVersion(all);
+                if (pieces == _seenPieces) return;
+                _seenPieces = pieces;
+                _scanAt = 0;
+            }
+            Clock.Restart();
+            int reads = 0;
+            for (; _scanAt < all.Count; _scanAt++)
+            {
+                var piece = all[_scanAt];
+                if (ReferenceEquals(piece, null) || PieceCell.ContainsKey(piece) || Skipped.Contains(piece) || piece == null) continue;
+                if (reads >= MinReads && Clock.Elapsed.TotalMilliseconds >= ReadBudgetMs)
                 {
                     _nextScan = 0f;
-                    break;
+                    return;
                 }
                 reads++;
                 if (!Eligible(piece))
@@ -246,6 +278,7 @@ namespace GapCloser.Fixes
                 cell.Pieces.Add(piece);
                 PieceCell[piece] = cell;
             }
+            _scanAt = -1;
             Gone.Clear();
             foreach (var cell in Cells.Values)
             {
@@ -259,7 +292,7 @@ namespace GapCloser.Fixes
                 foreach (var pair in PieceCell) if (pair.Key == null) stale.Add(pair.Key);
                 foreach (var piece in stale) PieceCell.Remove(piece);
             }
-            if (Skipped.Count > 50000) Skipped.Clear();
+            if (Skipped.Count > 2 * all.Count + 1000) Skipped.RemoveWhere(IsGone);
         }
 
         // a still building piece with nothing you can use, no lights, effects, animation or moving parts
@@ -275,7 +308,7 @@ namespace GapCloser.Fixes
 
         private static void Merge(Cell cell, Vector3 camPos, Camera cam)
         {
-            Watch.Restart();
+            Clock.Restart();
             var groups = new Dictionary<GroupKey, List<Group>>();
             var picked = new List<Renderer>();
             var off = new List<Renderer>();
@@ -358,10 +391,10 @@ namespace GapCloser.Fixes
             cell.BuiltAt = camPos;
             _merges++;
             _mergedPieces += pieces;
-            _mergeMs += Watch.Elapsed.TotalMilliseconds;
+            _mergeMs += Clock.Elapsed.TotalMilliseconds;
             if (_loggedMerge) return;
             _loggedMerge = true;
-            Plugin.Log.LogInfo($"{Name}: first cell merged at {cell.Bounds.center}: {pieces} pieces, {cell.Off.Count} renderers into {batches} meshes of {vertices} vertices in {Watch.Elapsed.TotalMilliseconds:0.0} ms, first time this session");
+            Plugin.Log.LogInfo($"{Name}: first cell merged at {cell.Bounds.center}: {pieces} pieces, {cell.Off.Count} renderers into {batches} meshes of {vertices} vertices in {Clock.Elapsed.TotalMilliseconds:0.0} ms, first time this session");
         }
 
         // the renderers of a piece to merge at this distance, and every renderer that goes off for them (all levels of a
@@ -507,6 +540,7 @@ namespace GapCloser.Fixes
             Cells.Clear();
             PieceCell.Clear();
             Skipped.Clear();
+            _seenPieces = _scanAt = -1;
             if (_root != null) UnityEngine.Object.Destroy(_root);
             _root = null;
         }

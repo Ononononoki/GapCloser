@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.8
+
+- Works with Valheim 1.0.32. The Wishbone forge warning follows the game's new upgrade roll, and its ping can be switched off (`WishboneForgeWarningSound`).
+- New Dundr impact: logs and creatures thrown by Dundr hit like flying logs.
+- Rock support view: a part that drops everything else is now blue.
+- New `SkipRepeatedRenders`: far fewer long frames near a big base while you stay in one place.
+- Much less work in the background in big bases. Occlusion culling rests where it would gain nothing. The light flicker pause is removed, it cost more than it saved.
+- Hidden lights and merged buildings come back when you switch their setting off.
+
 ## 1.3.7
 
 - Fixed walls and other building pieces not being drawn with ValheimCommunityPatch 0.46.0 and its new `Building Render Batching`.

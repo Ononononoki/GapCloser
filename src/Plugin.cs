@@ -23,11 +23,11 @@ namespace GapCloser
     {
         public const string ModGuid = "onononoki.GapCloser";
         public const string ModName = "GapCloser";
-        public const string ModVersion = "1.3.7";
+        public const string ModVersion = "1.3.8";
 
         // the game versions the fixes of the game's own code were checked against, only for the log: each fix's checks of
         // the game code it relies on decide
-        private static readonly string[] CheckedGameVersions = { "1.0.20", "1.0.21" };
+        private static readonly string[] CheckedGameVersions = { "1.0.20", "1.0.21", "1.0.30", "1.0.31", "1.0.32" };
 
         internal static ManualLogSource Log;
         private static ConfigEntry<bool> _force;
@@ -45,6 +45,7 @@ namespace GapCloser
             ApplyFix(nameof(TriggerWarningSpam), TriggerWarningSpam.Apply);
             ApplyFix(nameof(RecipeChecks), RecipeChecks.Apply);
             ApplyFix(nameof(WishboneForgeWarning), WishboneForgeWarning.Apply);
+            ApplyFix(nameof(DundrImpact), DundrImpact.Apply);
             ApplyFix(nameof(RecipeCleanup), RecipeCleanup.Apply);
             ApplyFix(nameof(ErrorGuards), ErrorGuards.Apply);
             ApplyFix(nameof(AzuCraftyBoxesCraftingList), AzuCraftyBoxesCraftingList.Apply);
@@ -64,7 +65,7 @@ namespace GapCloser
             ApplyFix(nameof(PieceBatching), PieceBatching.Apply);
             ApplyFix(nameof(ChestReloadSkip), ChestReloadSkip.Apply);
             ApplyFix(nameof(SmokeOption), SmokeOption.Apply);
-            ApplyFix(nameof(LightFlickerOffscreen), LightFlickerOffscreen.Apply);
+            ApplyFix(nameof(RepeatedRenders), RepeatedRenders.Apply);
             ApplyFix(nameof(AzuCraftyBoxesBuildCounts), AzuCraftyBoxesBuildCounts.Apply);
             ApplyFix(nameof(BenchmarkAll), BenchmarkAll.Apply);
         }
@@ -200,5 +201,23 @@ namespace GapCloser
                 Log.LogInfo($"{fix}: Valheim {installed} is not a checked version ({string.Join(", ", CheckedGameVersions)}), the game code the fix relies on decides");
             return true;
         }
+
+        // a type of any loaded dll by its full name. every name is read once: harmony's search goes through all types each time
+        private static Dictionary<string, Type> _types;
+
+        internal static Type FindType(string name)
+        {
+            if (_types == null)
+            {
+                _types = new Dictionary<string, Type>();
+                foreach (var assembly in AccessTools.AllAssemblies())
+                    foreach (var type in AccessTools.GetTypesFromAssembly(assembly))
+                        if (type.FullName != null && !_types.ContainsKey(type.FullName)) _types[type.FullName] = type;
+            }
+            return _types.TryGetValue(name, out var found) ? found : AccessTools.TypeByName(name);
+        }
+
+        // the change counter of a list: every add and remove moves it, so an unchanged list need not be walked again
+        internal static readonly AccessTools.FieldRef<List<Piece>, int> ListVersion = AccessTools.FieldRefAccess<List<Piece>, int>("_version");
     }
 }

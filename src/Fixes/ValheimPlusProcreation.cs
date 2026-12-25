@@ -24,7 +24,7 @@ namespace GapCloser.Fixes
             var enabled = config.Bind(Sections.Fixes, Name, true,
                 "ValheimPlus 0.10.3.0: stops its breeding error on objects without a creature.");
             if (!enabled.Value || !Plugin.TargetMatches(Name, TargetGuid, CheckedVersions)) return;
-            var type = AccessTools.TypeByName(TargetType);
+            var type = Plugin.FindType(TargetType);
             var target = type == null ? null : AccessTools.Method(type, "Postfix");
             if (target == null)
             {

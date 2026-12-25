@@ -28,10 +28,10 @@ namespace GapCloser.Fixes
             var enabled = config.Bind(Sections.Fixes, Name, true,
                 "ExtraSlots 1.2.21: finds slots for other mods without garbage.");
             if (!enabled.Value || !Plugin.TargetMatches(Name, TargetGuid, CheckedVersions)) return;
-            var api = AccessTools.TypeByName("ExtraSlots.API");
+            var api = Plugin.FindType("ExtraSlots.API");
             var find = api == null ? null : AccessTools.Method(api, "FindSlot", new[] { typeof(string) });
-            var slots = AccessTools.TypeByName("ExtraSlots.Slots");
-            _slotType = AccessTools.TypeByName("ExtraSlots.Slots+Slot");
+            var slots = Plugin.FindType("ExtraSlots.Slots");
+            _slotType = Plugin.FindType("ExtraSlots.Slots+Slot");
             _slots = slots == null ? null : AccessTools.Field(slots, "slots");
             var id = _slotType == null ? null : AccessTools.Field(_slotType, "_id");
             if (find == null || _slots == null || _slotType == null || id == null || _slots.FieldType != _slotType.MakeArrayType() || find.ReturnType != _slotType || id.FieldType != typeof(string))

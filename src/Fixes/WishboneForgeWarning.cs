@@ -14,7 +14,7 @@ namespace GapCloser.Fixes
     {
         private const string Name = "WishboneForgeWarning";
         private const string WishboneName = "$item_wishbone";
-        private const string Warning = "<color=orange>Your wishbone trembles. It senses this item's impending destruction.</color>";
+        private const string Warning = "<color=orange>Your wishbone trembles.\nIt senses this item's impending destruction.</color>";
         // one ping a second with the game's own wishbone effects, its sound at a share of the ping's volume
         private const float PulseSeconds = 1f;
         private const float PulseVolume = 0.3f;
@@ -38,8 +38,10 @@ namespace GapCloser.Fixes
         private static readonly AccessTools.FieldRef<InventoryGui, float> CraftTimer = AccessTools.FieldRefAccess<InventoryGui, float>("m_craftTimer");
         private static readonly AccessTools.FieldRef<InventoryGui, Recipe> CraftRecipe = AccessTools.FieldRefAccess<InventoryGui, Recipe>("m_craftRecipe");
         private static readonly AccessTools.FieldRef<InventoryGui, ItemDrop.ItemData> CraftItem = AccessTools.FieldRefAccess<InventoryGui, ItemDrop.ItemData>("m_craftUpgradeItem");
-        private static ConfigEntry<bool> _enabled;
+        private static ConfigEntry<bool> _enabled, _sound;
         private static bool _loggedWarn;
+        // the last look ended with a warning
+        private static bool _warned;
         private static Image _glow, _barGlow;
         private static float _lastPulse = float.NegativeInfinity;
         private static bool _pingFailed, _loggedPing;
@@ -47,8 +49,11 @@ namespace GapCloser.Fixes
         private static readonly System.Reflection.MethodInfo UpgradeRoll = AccessTools.Method(typeof(Player), "GetItemUpgradeChance");
 
         // the code of the game's seed draw, craft result and recipe ui that the prediction was checked against (CodeCheck)
-        private static readonly string[] CheckedSeedCode = { "21DCADD7" };
-        private static readonly string[] CheckedCraftCode = { "9F13AA94" };
+        private static readonly string[] CheckedSeedCode = { "21DCADD7", "C5988E98" };
+        private static readonly string[] CheckedCraftCode = { "9F13AA94", "C14D99FB" };
+        // since 1.0.30 an item's first seed starts from the character's creation time, before that from the player name
+        private const string DateSeedCode = "C5988E98";
+        private static AccessTools.FieldRef<PlayerProfile, DateTime> _dateCreated;
         private static readonly string[] CheckedRecipeCode = { "D2C6E01F" };
 
         // every method is checked and every mismatch is logged, ForceOnUntestedVersions is not read here
@@ -57,6 +62,8 @@ namespace GapCloser.Fixes
             bool valid = CheckMethod(typeof(Player), "GetItemUpgradeChance", CheckedSeedCode);
             valid &= CheckMethod(typeof(InventoryGui), "DoCrafting", CheckedCraftCode);
             valid &= CheckMethod(typeof(InventoryGui), "UpdateRecipe", CheckedRecipeCode);
+            if (valid && CodeCheck.Of(UpgradeRoll) == DateSeedCode)
+                _dateCreated = AccessTools.FieldRefAccess<PlayerProfile, DateTime>("m_dateCreated");
             return valid;
         }
 
@@ -73,6 +80,7 @@ namespace GapCloser.Fixes
         {
             _enabled = config.Bind(Sections.Options, Name, true,
                 "An equipped Wishbone warns on the Forge of Potential refinement button when the selected item's next attempt will destroy it. Previewing never consumes an attempt.");
+            _sound = config.Bind(Sections.Options, Name + "Sound", true, "The warning pings like the Wishbone.");
             if (!Plugin.GameMatches(Name)) return;
             // a prediction needs the checked game code even when other fixes are forced on
             if (!CheckGameCode()) return;
@@ -90,6 +98,9 @@ namespace GapCloser.Fixes
 
         private static void Postfix(InventoryGui __instance, Player player, string __state)
         {
+            // another station, and no warning left to take away
+            var at = player != null ? player.GetCurrentCraftingStation() : null;
+            if (!_warned && (at == null || !at.m_upgrader)) return;
             var tooltip = __instance.m_craftButton.GetComponent<UITooltip>();
             if (tooltip == null) return;
             ItemDrop.ItemData wishbone = null;
@@ -116,7 +127,9 @@ namespace GapCloser.Fixes
                             if (idol != null)
                             {
                                 int key = unchecked(selected.m_item.gameObject.name.GetStableHashCode() + item.m_quality + 1);
-                                int seed = GetSeed(Seeds(player), player.GetPlayerName(), key);
+                                int seed = _dateCreated != null
+                                    ? GetSeed(Seeds(player), _dateCreated(Game.instance.GetPlayerProfile()).GetHashCode(), key)
+                                    : GetSeed(Seeds(player), player.GetPlayerName(), key);
                                 warn = WillBreak(PeekRoll(seed), idol.m_upgradeChance, idol.m_breakChance);
                                 if (warn && !_loggedWarn)
                                 {
@@ -131,7 +144,7 @@ namespace GapCloser.Fixes
                 if (warn && PingDue(Time.unscaledTime, _lastPulse, critical ? CriticalSeconds : PulseSeconds))
                 {
                     _lastPulse = Time.unscaledTime;
-                    if (!_pingFailed)
+                    if (!_pingFailed && _sound.Value)
                     {
                         try
                         {
@@ -157,6 +170,7 @@ namespace GapCloser.Fixes
                 if (!_failed) Plugin.Log.LogWarning($"{Name}: prediction disabled for this session: {error.Message}");
                 _failed = true;
             }
+            _warned = warn;
             string text = AppendWarning(tooltip.m_text, warn);
             // the tooltip is refreshed only when the warning appears or goes away
             bool had = __state != null && __state.Contains(Warning);
@@ -212,7 +226,13 @@ namespace GapCloser.Fixes
 
         internal static int GetSeed(Dictionary<int, int> seeds, string playerName, int key)
         {
-            return seeds.TryGetValue(key, out int seed) ? seed : unchecked(playerName.GetStableHashCode() + key);
+            return GetSeed(seeds, playerName.GetStableHashCode(), key);
+        }
+
+        // the stored seed of the item, or the game's first seed: the base hash plus the item key
+        internal static int GetSeed(Dictionary<int, int> seeds, int baseHash, int key)
+        {
+            return seeds.TryGetValue(key, out int seed) ? seed : unchecked(baseHash + key);
         }
 
         internal static float PeekRoll(int seed)

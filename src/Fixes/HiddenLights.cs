@@ -51,6 +51,7 @@ namespace GapCloser.Fixes
         private static ComputeBuffer _bounds, _result, _rect;
         private static int _count, _listVersion, _sentList, _sentFrame;
         private static float _nextList;
+        private static bool _changed;
         private static bool _pending, _loggedStart, _loggedHide;
         private static Vector3 _sentPos;
         private static Quaternion _sentRot;
@@ -81,8 +82,8 @@ namespace GapCloser.Fixes
         // a light in range back on by itself), everything back when occlusion stops hiding
         internal static void Frame()
         {
-            if (_enabled == null || !_enabled.Value) return;
-            if (!OcclusionCulling.HidingNow || !_partOn)
+            if (_enabled == null) return;
+            if (!_enabled.Value || !OcclusionCulling.HidingNow || !_partOn)
             {
                 if (HiddenCount > 0) ShowAll();
                 return;
@@ -96,17 +97,23 @@ namespace GapCloser.Fixes
             RebuildList();
         }
 
+        // from OcclusionCulling, once for every piece it sees for the first time
+        internal static void Add(Piece piece)
+        {
+            if (_enabled == null || Cache.ContainsKey(piece)) return;
+            var entry = Read(piece);
+            if (entry == null) return;
+            Cache[piece] = entry;
+            _changed = true;
+        }
+
         private static void RebuildList()
         {
+            foreach (var piece in Cache.Keys)
+                if (piece == null) _changed = true;
+            if (!_changed) return;
+            _changed = false;
             _listVersion++;
-            foreach (var light in UnityEngine.Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
-            {
-                if (light.type != LightType.Point && light.type != LightType.Spot) continue;
-                var piece = light.GetComponentInParent<Piece>();
-                if (piece == null || Cache.ContainsKey(piece)) continue;
-                var entry = Read(piece);
-                if (entry != null) Cache[piece] = entry;
-            }
             Entries.Clear();
             BoundsData.Clear();
             Stale.Clear();
@@ -149,9 +156,9 @@ namespace GapCloser.Fixes
         // pieces). its box holds every light's full range and every flame
         private static Entry Read(Piece piece)
         {
+            if (piece.GetComponentInChildren<Light>(true) == null || piece.GetComponent<WearNTear>() == null) return null;
             var view = piece.GetComponent<ZNetView>();
             if (view == null || !view.IsValid() || piece.GetComponentInParent<Rigidbody>() != null) return null;
-            if (piece.GetComponent<WearNTear>() == null) return null;
             var lights = new List<Light>();
             Bounds bounds = default;
             bool any = false;

@@ -138,8 +138,8 @@ namespace GapCloser.Fixes
         {
             try
             {
-                var area = AccessTools.TypeByName("MineRock5+HitArea");
-                var bound = AccessTools.TypeByName("MineRock5+BoundData");
+                var area = Plugin.FindType("MineRock5+HitArea");
+                var bound = Plugin.FindType("MineRock5+BoundData");
                 if (area == null || bound == null) return false;
                 _hitAreasField = AccessTools.Field(typeof(MineRock5), "m_hitAreas");
                 var boundField = AccessTools.Field(area, "m_bound");
@@ -710,7 +710,8 @@ namespace GapCloser.Fixes
                     {
                         int h = _hovered;
                         var kind = KindOf(h);
-                        string state = kind == Kind.Drops
+                        string state = DropsAll(h) ? $"breaking it drops all {_falls[h]} other parts (blue)"
+                            : kind == Kind.Drops
                             ? (!_now[h] ? "loose, drops when you break any part" : "hangs on a blue part, drops when that breaks") + (_holds[h] > 0 ? $", breaking it drops {_falls[h]}" : "") + " (green)"
                             : kind == Kind.Holds ? $"holds {_holds[h]} other parts, breaking it drops {_falls[h]} (blue)"
                             : kind == Kind.Outside ? "held from outside, breaking it drops nothing (red)"
@@ -725,7 +726,10 @@ namespace GapCloser.Fixes
         }
 
         private static Kind KindOf(int i) =>
-            !_alive[i] ? Kind.Dead : !_now[i] || _hangs[i] ? Kind.Drops : _holds[i] > 0 ? Kind.Holds : _outside[i] ? Kind.Outside : Kind.Held;
+            !_alive[i] ? Kind.Dead : DropsAll(i) ? Kind.Holds : !_now[i] || _hangs[i] ? Kind.Drops : _holds[i] > 0 ? Kind.Holds : _outside[i] ? Kind.Outside : Kind.Held;
+
+        // breaking this part drops every other part (a rock with every part loose is blue all over)
+        private static bool DropsAll(int i) => _aliveCount > 1 && _falls[i] >= _aliveCount - 1;
 
         private static void Stats()
         {

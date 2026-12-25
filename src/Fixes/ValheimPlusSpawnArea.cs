@@ -26,7 +26,7 @@ namespace GapCloser.Fixes
             var enabled = config.Bind(Sections.Fixes, Name, true,
                 "ValheimPlus 0.10.3.0 and 10.4.0.0: its spawn protection range for workbenches and wards (workbenchEnemySpawnRange, wardEnemySpawnRange) also reaches stations whose area is a capsule (workbench, forge, artisan table), not only the stonecutter. Off: those keep the game's 20 m.");
             if (!enabled.Value || !Plugin.TargetMatches(Name, ValheimPlusProcreation.TargetGuid, CheckedVersions)) return;
-            var type = AccessTools.TypeByName(TargetType);
+            var type = Plugin.FindType(TargetType);
             var target = type == null ? null : AccessTools.Method(type, TargetMethod, new[] { typeof(MonoBehaviour), typeof(EffectArea.Type), typeof(float) });
             if (target == null)
             {

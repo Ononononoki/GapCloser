@@ -46,6 +46,10 @@ namespace GapCloser.Fixes
         private const float ReadBudgetMs = 1f;
         private const int MinNewPieces = 20;
         private const int TestEveryFrames = 2;
+        // hiding fewer pieces than this gains nothing: they stay drawn, and the test runs only now and then until more would go
+        private const int WorthHiding = 800;
+        private const int IdleTestEveryFrames = 30;
+        private const float IdleAfterSeconds = 2f;
         private const float StatSeconds = 30f;
         private const int MaxCached = 30000;
         // the plain log line period
@@ -113,6 +117,10 @@ namespace GapCloser.Fixes
         private static int _count, _listVersion, _frame;
         private static float _nextList;
         private static bool _backlog;
+        // the game's piece list at the last rebuild, whether a piece was read or a merged mesh came or went since, and where
+        // the reading of new pieces goes on
+        private static int _seenPieces = -1, _readAt;
+        private static bool _changed;
         private static readonly Stopwatch ReadWatch = new Stopwatch();
 
         // the pieces hidden right now (the probe reads it for its per frame csv)
@@ -148,6 +156,10 @@ namespace GapCloser.Fixes
         private static int _sentList, _sentFrame;
         private static Vector3 _sentPos;
         private static Quaternion _sentRot;
+
+        // too little to hide here, and the last time there was enough
+        private static bool _idle = true;
+        private static float _worthAt;
 
         // stats
         private static readonly Stopwatch Watch = new Stopwatch();
@@ -326,7 +338,7 @@ namespace GapCloser.Fixes
         // the home key's switch, for the run of all benchmarks (on while it runs, put back after)
         internal static void SetHidingForRun(bool on)
         {
-            if (_shader != null && _hiding != on) SetHiding(on);
+            if (CameraPartAvailable && _hiding != on) SetHiding(on);
         }
 
         // the hiding on and off every 2 s for 20 s (its own key and the run of all benchmarks); false when it can not run
@@ -381,22 +393,25 @@ namespace GapCloser.Fixes
             _lineMs = _lineMaxMs = _lineDraw = _lineSetPass = _lineRender = 0;
         }
 
-        // reads the pieces not read yet, within the frame's budget; while some wait it goes on every frame
+        // reads the pieces not read yet, within the frame's budget; while some wait it goes on every frame from where it
+        // stopped. a piece the game moved to an earlier place meanwhile is found at the next rebuild
         private static void ReadNew(List<Piece> all)
         {
             if (all == null) return;
             ReadWatch.Restart();
             _backlog = false;
             int fresh = 0;
-            foreach (var piece in all)
+            for (; _readAt < all.Count; _readAt++)
             {
-                if (piece == null || Cache.ContainsKey(piece) || Skipped.Contains(piece)) continue;
+                var piece = all[_readAt];
+                if (ReferenceEquals(piece, null) || Cache.ContainsKey(piece) || Skipped.Contains(piece) || piece == null) continue;
                 if (fresh >= MinNewPieces && ReadWatch.Elapsed.TotalMilliseconds >= ReadBudgetMs)
                 {
                     _backlog = true;
                     return;
                 }
                 fresh++;
+                HiddenLights.Add(piece);
                 var entry = Read(piece);
                 if (entry == null)
                 {
@@ -409,6 +424,7 @@ namespace GapCloser.Fixes
                     Skipped.Clear();
                 }
                 Cache[piece] = entry;
+                _changed = true;
             }
         }
 
@@ -416,37 +432,43 @@ namespace GapCloser.Fixes
         {
             var all = _allPieces();
             if (all == null) return;
-            ReadNew(all);
+            // only the sun test asks for the lamps and fires
             LocalLights.Clear();
-            foreach (var light in UnityEngine.Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
-                if (light.type == LightType.Point || light.type == LightType.Spot) LocalLights.Add(light);
+            if (SunShadows.Ready)
+                foreach (var light in UnityEngine.Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
+                    if (light.type == LightType.Point || light.type == LightType.Spot) LocalLights.Add(light);
+            OtherMerger.AddMeshes();
+            // a merged mesh destroyed without word (a new world) is put back and forgotten
+            DeadBatches.Clear();
+            foreach (var renderer in BatchCache.Keys)
+                if (renderer == null) DeadBatches.Add(renderer);
+            foreach (var renderer in DeadBatches) RemoveBatch(renderer);
+            // no piece and no merged mesh came or went: the list and its results in flight stay good
+            int pieces = Plugin.ListVersion(all);
+            if (pieces == _seenPieces && !_backlog && !_changed) return;
+            _seenPieces = pieces;
+            _readAt = 0;
+            ReadNew(all);
+            _changed = false;
             _listVersion++;
             Entries.Clear();
             BoundsData.Clear();
             foreach (var piece in all)
             {
-                if (piece == null || !Cache.TryGetValue(piece, out var entry)) continue;
+                if (ReferenceEquals(piece, null) || !Cache.TryGetValue(piece, out var entry)) continue;
                 entry.SeenList = _listVersion;
                 Entries.Add(entry);
                 BoundsData.Add(entry.Bounds.center);
                 BoundsData.Add(entry.Bounds.extents);
             }
-            OtherMerger.AddMeshes();
-            // the merged meshes after the pieces; one destroyed without word (a new world) is put back and forgotten
-            DeadBatches.Clear();
-            foreach (var pair in BatchCache)
+            // the merged meshes after the pieces
+            foreach (var entry in BatchCache.Values)
             {
-                if (pair.Key == null)
-                {
-                    DeadBatches.Add(pair.Key);
-                    continue;
-                }
-                pair.Value.SeenList = _listVersion;
-                Entries.Add(pair.Value);
-                BoundsData.Add(pair.Value.Bounds.center);
-                BoundsData.Add(pair.Value.Bounds.extents);
+                entry.SeenList = _listVersion;
+                Entries.Add(entry);
+                BoundsData.Add(entry.Bounds.center);
+                BoundsData.Add(entry.Bounds.extents);
             }
-            foreach (var renderer in DeadBatches) RemoveBatch(renderer);
             // pieces gone from the game's list: put back if still there (a hidden piece must never stay hidden), forget them
             Stale.Clear();
             foreach (var pair in Cache)
@@ -458,6 +480,7 @@ namespace GapCloser.Fixes
                 if (entry.Hidden) Show(entry);
                 Cache.Remove(piece);
             }
+            if (Skipped.Count > 2 * all.Count + 1000) Skipped.RemoveWhere(p => p == null);
             _count = Entries.Count;
             if (_count == 0) return;
             if (_bounds == null || _bounds.count < BoundsData.Count)
@@ -737,6 +760,7 @@ namespace GapCloser.Fixes
         internal static bool AddBatch(Renderer renderer)
         {
             if (_shader == null || renderer == null || BatchCache.ContainsKey(renderer)) return false;
+            _changed = true;
             BatchCache[renderer] = new Entry
             {
                 Bounds = renderer.bounds,
@@ -756,6 +780,7 @@ namespace GapCloser.Fixes
             if (entry.SunHidden) SunShow(entry);
             if (entry.Hidden) Show(entry);
             entry.Gone = true;
+            _changed = true;
             BatchCache.Remove(renderer);
         }
 
@@ -763,7 +788,7 @@ namespace GapCloser.Fixes
         // grew) gives the pieces in its range their sun shadow back before this frame draws
         private static void OnPreCull(Camera cam)
         {
-            if (_shader == null || cam != Utils.GetMainCamera()) return;
+            if (_shader == null || (!SunShadows.Ready && SunHiddenCount == 0) || cam != Utils.GetMainCamera()) return;
             LightsNow.Clear();
             foreach (var light in LocalLights)
             {
@@ -827,7 +852,8 @@ namespace GapCloser.Fixes
             if (_shader == null || _count == 0 || cam != Utils.GetMainCamera()) return;
             // the benchmarks' baseline: no part on, no depth test at all
             if (!_cameraPart && !_sunPart && !HiddenLights.PartOn) return;
-            if (++_frame % TestEveryFrames != 0 && _snapshotFolder == null) return;
+            // dark lights have to come back at once, so with one of them the test keeps its pace
+            if (++_frame % (_idle && HiddenLights.HiddenCount == 0 ? IdleTestEveryFrames : TestEveryFrames) != 0 && _snapshotFolder == null) return;
             if (_pending) return;
             try
             {
@@ -902,7 +928,7 @@ namespace GapCloser.Fixes
             // hidden results only count while the camera is still about where the test saw it, and not right after a jump
             bool fresh = cam != null && Vector3.Distance(cam.transform.position, _sentPos) <= StaleMeters
                 && Quaternion.Angle(cam.transform.rotation, _sentRot) <= StaleDegrees;
-            bool mayHide = _hiding && _cameraPart && fresh && Time.time >= _pauseUntil && !OtherMerger.PiecesOff;
+            bool mayHide = _hiding && _cameraPart && !_idle && fresh && Time.time >= _pauseUntil && !OtherMerger.PiecesOff;
             if (!fresh) _staleTests++;
             int inView = 0, hiddenResults = 0;
             for (int i = 0; i < count && i < data.Length; i++)
@@ -921,6 +947,16 @@ namespace GapCloser.Fixes
                 if (state == 1) inView++;
                 entry.Streak = 0;
                 if (entry.Hidden) Show(entry);
+            }
+            if (hiddenResults >= WorthHiding)
+            {
+                _worthAt = Time.time;
+                _idle = false;
+            }
+            else if (!_idle && Time.time > _worthAt + IdleAfterSeconds)
+            {
+                _idle = true;
+                if (HiddenCount > 0) ShowAll();
             }
             _applyMs += Watch.Elapsed.TotalMilliseconds;
             _lastInView = inView;

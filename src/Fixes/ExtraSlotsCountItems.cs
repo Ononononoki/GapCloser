@@ -21,9 +21,9 @@ namespace GapCloser.Fixes
             var enabled = config.Bind(Sections.Fixes, Name, true,
                 "ExtraSlots 1.2.21: skips its Bows Before Hoes count while that mod is not installed.");
             if (!enabled.Value || !Plugin.TargetMatches(Name, ExtraSlotsFindSlot.TargetGuid, CheckedVersions)) return;
-            var postfix = AccessTools.TypeByName(PostfixType);
+            var postfix = Plugin.FindType(PostfixType);
             var target = postfix == null ? null : AccessTools.Method(postfix, "Postfix");
-            var compat = AccessTools.TypeByName("ExtraSlots.Compatibility.BBHCompat");
+            var compat = Plugin.FindType("ExtraSlots.Compatibility.BBHCompat");
             var on = compat == null ? null : AccessTools.Field(compat, "isEnabled");
             if (target == null || on == null || !on.IsStatic || on.FieldType != typeof(bool))
             {

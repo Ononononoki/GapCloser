@@ -28,7 +28,7 @@ namespace GapCloser.Fixes
         private static readonly ZPackage Package = new ZPackage();
         private static float _nextStat;
         private static int _skipped, _loaded, _match, _different, _checkFailed;
-        private static bool _loggedSkip;
+        private static bool _loggedSkip, _loggedError;
 
         public static void Apply(Harmony harmony, ConfigFile config)
         {
@@ -94,7 +94,8 @@ namespace GapCloser.Fixes
             }
             catch (Exception e)
             {
-                Plugin.Log.LogWarning($"{Name}: {e.GetType().Name} ({e.Message}), the game's load runs");
+                if (!_loggedError) Plugin.Log.LogWarning($"{Name}: {e.GetType().Name} ({e.Message}), the game's load runs, first time this session");
+                _loggedError = true;
                 return true;
             }
         }

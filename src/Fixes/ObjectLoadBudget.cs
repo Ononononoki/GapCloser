@@ -54,7 +54,7 @@ namespace GapCloser.Fixes
         private static void ApplyQueue(Harmony harmony)
         {
             if (!Plugin.TargetMatches(Name + " spawn queue", QueueGuid, QueueVersions)) return;
-            var queue = AccessTools.TypeByName(QueueType);
+            var queue = Plugin.FindType(QueueType);
             var prefix = queue != null ? AccessTools.Method(queue, QueueMethod) : null;
             if (prefix == null)
             {

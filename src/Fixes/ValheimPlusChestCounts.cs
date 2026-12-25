@@ -30,11 +30,11 @@ namespace GapCloser.Fixes
             var enabled = config.Bind(Sections.Fixes, Name, true,
                 "ValheimPlus 0.10.3.0 and 10.4.0.0: counts chest materials for crafting from chests without garbage.");
             if (!enabled.Value || !Plugin.TargetMatches(Name, ValheimPlusProcreation.TargetGuid, CheckedVersions)) return;
-            var patch = AccessTools.TypeByName(PatchType);
+            var patch = Plugin.FindType(PatchType);
             var display = patch == null ? null : AccessTools.Method(patch, "Prefix");
-            var check = AccessTools.TypeByName(CheckType);
+            var check = Plugin.FindType(CheckType);
             var quantity = check == null ? null : AccessTools.Method(check, "ComputeItemQuantity");
-            var assistant = AccessTools.TypeByName(AssistantType);
+            var assistant = Plugin.FindType(AssistantType);
             _listOf = assistant == null ? null : AccessTools.Method(assistant, "GetNearbyChestItemsByContainerList", new[] { typeof(List<Container>) });
             _amountIn = assistant == null ? null : AccessTools.Method(assistant, "GetItemAmountInItemList", new[] { typeof(List<ItemDrop.ItemData>), typeof(ItemDrop.ItemData), typeof(int), typeof(bool) });
             if (_listOf == null || _amountIn == null)

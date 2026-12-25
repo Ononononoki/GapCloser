@@ -40,14 +40,14 @@ namespace GapCloser.Fixes
             var enabled = config.Bind(Sections.Fixes, Name, true,
                 "AzuCraftyBoxes 1.8.19: faster inventory and crafting near many chests (chest counts kept until a chest changes).");
             if (!enabled.Value || !Plugin.TargetMatches(Name, AzuCraftyBoxesForgeRecipes.TargetGuid, CheckedVersions)) return;
-            var container = AccessTools.TypeByName(ContainerType);
+            var container = Plugin.FindType(ContainerType);
             var itemCount = container == null ? null : AccessTools.Method(container, "ItemCount", new[] { typeof(string) });
             var containerField = container == null ? null : AccessTools.Field(container, "<_container>P");
-            var check = AccessTools.TypeByName(CheckType);
+            var check = Plugin.FindType(CheckType);
             var haveItems = check == null ? null : AccessTools.Method(check, "HaveRequirementItems");
-            var boxes = AccessTools.TypeByName(BoxesType);
+            var boxes = Plugin.FindType(BoxesType);
             var canPull = boxes == null ? null : AccessTools.Method(boxes, "CanItemBePulled", new[] { typeof(string), typeof(string), typeof(string) });
-            var plugin = AccessTools.TypeByName("AzuCraftyBoxes.AzuCraftyBoxesPlugin");
+            var plugin = Plugin.FindType("AzuCraftyBoxes.AzuCraftyBoxesPlugin");
             _debugLog = plugin == null ? null : AccessTools.Field(plugin, "debugLogsEnabled")?.GetValue(null) as ConfigEntryBase;
             if (itemCount == null || containerField == null || containerField.FieldType != typeof(Container) || haveItems == null || canPull == null || _debugLog == null)
             {

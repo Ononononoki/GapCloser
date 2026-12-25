@@ -55,7 +55,7 @@ namespace GapCloser.Fixes
             _selfCheck = config.Bind(Sections.Debug, Name + "SelfCheck", false,
                 "Test: every 20th hammer build check AzuCraftyBoxes answers too, the log counts MATCH and DIFFERENT.");
             if (!enabled.Value || !Plugin.TargetMatches(Name, AzuCraftyBoxesForgeRecipes.TargetGuid, CheckedVersions)) return;
-            var check = AccessTools.TypeByName(PatchType);
+            var check = Plugin.FindType(PatchType);
             var postfix = check == null ? null : AccessTools.Method(check, "Postfix");
             if (postfix == null || !SameShape(postfix))
             {
@@ -89,12 +89,12 @@ namespace GapCloser.Fixes
 
         private static bool Resolve()
         {
-            var misc = AccessTools.TypeByName("AzuCraftyBoxes.Util.Functions.MiscFunctions");
-            var plugin = AccessTools.TypeByName("AzuCraftyBoxes.AzuCraftyBoxesPlugin");
-            var boxes = AccessTools.TypeByName("AzuCraftyBoxes.Util.Functions.Boxes");
+            var misc = Plugin.FindType("AzuCraftyBoxes.Util.Functions.MiscFunctions");
+            var plugin = Plugin.FindType("AzuCraftyBoxes.AzuCraftyBoxesPlugin");
+            var boxes = Plugin.FindType("AzuCraftyBoxes.Util.Functions.Boxes");
             var frame = boxes == null ? null : AccessTools.Inner(boxes, "QueryFrame");
-            var container = AccessTools.TypeByName("AzuCraftyBoxes.IContainers.IContainer");
-            var extensions = AccessTools.TypeByName("AzuCraftyBoxes.IContainers.IContainerExtensions");
+            var container = Plugin.FindType("AzuCraftyBoxes.IContainers.IContainer");
+            var extensions = Plugin.FindType("AzuCraftyBoxes.IContainers.IContainerExtensions");
             if (misc == null || plugin == null || boxes == null || frame == null || container == null || extensions == null) return false;
             var prevent = AccessTools.Method(misc, "ShouldPrevent", Type.EmptyTypes);
             var integrity = AccessTools.Method(misc, "CheckItemDropIntegrity", new[] { typeof(ItemDrop) });
