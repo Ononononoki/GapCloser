@@ -23,7 +23,7 @@ namespace GapCloser
     {
         public const string ModGuid = "onononoki.GapCloser";
         public const string ModName = "GapCloser";
-        public const string ModVersion = "1.3.9";
+        public const string ModVersion = "1.3.10";
 
         // the game versions the fixes of the game's own code were checked against, only for the log: each fix's checks of
         // the game code it relies on decide
@@ -61,6 +61,7 @@ namespace GapCloser
             ApplyFix(nameof(OcclusionCulling), OcclusionCulling.Apply);
             ApplyFix(nameof(RockSupport), RockSupport.Apply);
             ApplyFix(nameof(ObjectLoadBudget), ObjectLoadBudget.Apply);
+            ApplyFix(nameof(ObjectUnloadBudget), ObjectUnloadBudget.Apply);
             ApplyFix(nameof(HiddenLights), HiddenLights.Apply);
             ApplyFix(nameof(PieceBatching), PieceBatching.Apply);
             ApplyFix(nameof(ChestReloadSkip), ChestReloadSkip.Apply);
@@ -190,6 +191,14 @@ namespace GapCloser
             }
             Log.LogWarning($"{fix}: {what} is not the checked code ({print ?? "unreadable"}, checked {string.Join(", ", known)}), the fix stays off (ForceOnUntestedVersions turns it on)");
             return false;
+        }
+
+        // true when the other mod has the member that does a fix's work, as its newer versions do. the fix is not needed then
+        internal static bool DoneByMod(string fix, string guid, Type type, string member)
+        {
+            if (type == null || type.GetMember(member, AccessTools.all).Length == 0) return false;
+            Log.LogInfo($"{fix}: this version of {guid} does it itself, not needed");
+            return true;
         }
 
         // ForceOnUntestedVersions, for a fix with a check of its own (the graphics API)

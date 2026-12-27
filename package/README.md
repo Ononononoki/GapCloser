@@ -8,7 +8,7 @@ Fixes and speed-ups for Valheim and the mods I play with. Every fix can be switc
 - **Occlusion culling.** Building pieces fully hidden behind walls are not drawn. Their shadows stay. Needs DirectX 11.
 - **Hidden lights.** Fires and lamps hidden behind walls go dark until you can see them.
 - **Merged distant buildings.** Far buildings are drawn as a few merged meshes.
-- **Smoother loading** near big bases, nearest objects first.
+- **Smoother loading and unloading** near big bases, a few objects at a time, nearest first.
 - **Unchanged chests are not rebuilt.**
 - **Building effects pause off screen.** Fires, smoke and portals go on where they stopped when you see them again.
 - **Clean-up behind a black screen.** The game's hourly memory clean-up freezes it for about half a second. It now runs while you teleport or stand still.
@@ -27,7 +27,7 @@ Fixes and speed-ups for Valheim and the mods I play with. Every fix can be switc
   - `gapcloser_fixrecipes` removes recipes it taught.
 - **ValheimPlus:** chest counts without garbage, its hover and breeding errors guarded, and its spawn protection reaching every crafting station.
 - **ExtraSlots:** slot lookups without garbage.
-- **ValheimCommunityPatch:** smoother loading inside its spawn queue, and occlusion culling next to its building merging.
+- **ValheimCommunityPatch:** smoother loading and unloading inside its own loops, and occlusion culling next to its building merging.
 
 ## Good to know
 

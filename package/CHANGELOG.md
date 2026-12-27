@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.10
+
+- New `ObjectUnloadBudget`: every 64 m the game drops the far part of the world, near a big base over a thousand objects in one frame. Now they go a few at a time, so the freeze there is much shorter.
+- Works with newer AzuCraftyBoxes versions too. Two fixes they no longer need stay off, and the log says so.
+- AzuCraftyBoxes: your chest rules for a station now count as soon as you go to another station, not after up to 5 seconds.
+
 ## 1.3.9
 
 - Fires, smoke and portal effects of buildings no longer catch up all at once. That made a long frame near a big base every few seconds and each time you turned to it.

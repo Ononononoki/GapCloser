@@ -23,6 +23,7 @@ namespace GapCloser
             ("ValheimCommunityPatch", "ZNetScene.CreateObjectsSorted", "prefix", "its spawn queue replaces this loop, ObjectLoadBudget's own line says whether its budget is inside the queue"),
             ("ValheimCommunityPatch", "ZNetScene.CreateObjectsSorted", "transpiler", "it swaps the missing prefab log line, another place than ObjectLoadBudget's, no conflict"),
             ("ValheimCommunityPatch", "ZNetScene.CreateDistantObjects", "transpiler", "it swaps the missing prefab log line, another place than ObjectLoadBudget's, no conflict"),
+            ("ValheimCommunityPatch", "ZNetScene.RemoveObjects", "prefix", "it unloads the objects itself, ObjectUnloadBudget's own line says whether its limit is on that too"),
             ("ValheimOptimized", "ZNetScene.CreateObjectsSorted", "prefix", "it runs its own budgeted loop in game, so ObjectLoadBudget only works on the loading screen there (no error)"),
             ("ValheimOptimized", "ZNetScene.CreateDistantObjects", "prefix", "it runs its own budgeted loop when over its budget, ObjectLoadBudget only works where it lets the game's loop run (no error)"),
             ("BalrondCoreOptimizer", "LightFlicker.CustomUpdate", "prefix", "both only skip flicker work of distant or unseen lights, no conflict"),

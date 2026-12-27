@@ -28,6 +28,8 @@ namespace GapCloser.Fixes
                 "AzuCraftyBoxes 1.8.19: keeps each chest's name instead of building it again for every check (less garbage).");
             if (!enabled.Value || !Plugin.TargetMatches(Name, AzuCraftyBoxesForgeRecipes.TargetGuid, CheckedVersions)) return;
             var container = Plugin.FindType(ContainerType);
+            // newer versions keep the name in the chest object themselves
+            if (Plugin.DoneByMod(Name, AzuCraftyBoxesForgeRecipes.TargetGuid, container, "_prefabName")) return;
             var prefabName = container == null ? null : AccessTools.Method(container, "GetPrefabName", new System.Type[0]);
             var field = container == null ? null : AccessTools.Field(container, "<_container>P");
             if (prefabName == null || prefabName.ReturnType != typeof(string) || field == null || field.FieldType != typeof(Container))

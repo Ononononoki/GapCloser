@@ -1,6 +1,6 @@
 {
   "name": "GapCloser",
-  "version_number": "1.3.9",
+  "version_number": "1.3.10",
   "website_url": "https://github.com/Ononononoki/GapCloser",
   "description": "Fixes and speed-ups for Valheim and popular mods: fast portals, occlusion culling, rock support view, Wishbone forge warning, Dundr impact, faster crafting near chests.",
   "dependencies": [

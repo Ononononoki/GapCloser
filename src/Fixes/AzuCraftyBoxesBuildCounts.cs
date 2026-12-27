@@ -55,6 +55,8 @@ namespace GapCloser.Fixes
             _selfCheck = config.Bind(Sections.Debug, Name + "SelfCheck", false,
                 "Test: every 20th hammer build check AzuCraftyBoxes answers too, the log counts MATCH and DIFFERENT.");
             if (!enabled.Value || !Plugin.TargetMatches(Name, AzuCraftyBoxesForgeRecipes.TargetGuid, CheckedVersions)) return;
+            // newer versions keep the total of each material themselves
+            if (Plugin.DoneByMod(Name, AzuCraftyBoxesForgeRecipes.TargetGuid, Plugin.FindType("AzuCraftyBoxes.Util.Functions.Boxes"), "TallyPullable")) return;
             var check = Plugin.FindType(PatchType);
             var postfix = check == null ? null : AccessTools.Method(check, "Postfix");
             if (postfix == null || !SameShape(postfix))
